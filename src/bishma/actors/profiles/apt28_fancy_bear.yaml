@@ -1,0 +1,44 @@
+# APT28 / Fancy Bear / Sofacy / Forest Blizzard
+# Mandiant: APT28 | Origin: Russia (GRU Unit 26165)
+
+actor:
+  name: "Fancy Bear"
+  aliases: ["APT28", "Sofacy", "Forest Blizzard", "STRONTIUM", "Pawn Storm"]
+  origin: "Russia (GRU Unit 26165 - Military Intelligence)"
+  sophistication: "high"
+  mandiant_id: "APT28"
+
+  description: >
+    Russian GRU military intelligence unit. Known for DNC breach (2016),
+    WADA hack, Bundestag attack, and Olympic doping scandal leaks.
+    More aggressive than APT29, uses zero-days and custom malware.
+    Targets government, military, and media organizations.
+
+  behavior:
+    noise_level: "medium"
+    dwell_time: "medium"
+    preferred_hours: "business"
+
+  preferred_techniques:
+    initial_access: ["T1566.001", "T1566.002", "T1190"]
+    execution: ["T1059.001", "T1059.003", "T1203"]
+    persistence: ["T1547.001", "T1137.001"]
+    privilege_escalation: ["T1068", "T1055.001"]
+    defense_evasion: ["T1070.004", "T1027.002", "T1036"]
+    credential_access: ["T1003.001", "T1110.003", "T1557.001"]
+    discovery: ["T1087.002", "T1069.002"]
+    lateral_movement: ["T1021.002", "T1021.001"]
+
+  tool_preferences:
+    - "Custom malware (X-Agent, Sedkit, Zebrocy)"
+    - "Responder (LLMNR poisoning)"
+    - "Mimikatz"
+    - "Impacket"
+    - "PowerShell Empire"
+
+  crowdstrike_signatures:
+    - "PhishingDocumentExecution"
+    - "SuspiciousMailAttachment"
+    - "CredentialHarvestingActivity"
+    - "LLMNRPoisoningDetected"
+    - "SuspiciousRemoteExecution"

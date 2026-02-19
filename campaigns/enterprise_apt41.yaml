@@ -1,0 +1,32 @@
+# Example Campaign: APT41 Aggressive Network Sweep
+# High-noise, multi-vector attack simulation
+
+name: "Enterprise Sweep — APT41 Double Dragon"
+actor: "apt41_winnti"
+
+targets:
+  - ip: "10.0.1.100"
+    hostname: "DC01"
+  - ip: "10.0.1.10"
+    hostname: "WEB01"
+  - ip: "10.0.1.20"
+    hostname: "DB01"
+  - ip: "10.0.1.50"
+    hostname: "WS01"
+  - ip: "10.0.1.51"
+    hostname: "WS02"
+
+objectives:
+  - "Aggressive network and service scanning"
+  - "Web application exploitation"
+  - "SQL injection against database servers"
+  - "Credential brute forcing"
+  - "Mass lateral movement"
+  - "Domain dominance"
+
+ethical:
+  max_duration_minutes: 60
+  allowed_networks:
+    - "10.0.1.0/24"
+  log_file: "campaign_apt41.jsonl"
+  no_destructive: true

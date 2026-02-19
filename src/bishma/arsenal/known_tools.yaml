@@ -1,0 +1,304 @@
+# Parashurama's Arsenal — Known Offensive Tools Database
+# Maps tools to MITRE ATT&CK techniques and detection risk levels
+
+# ─── Reconnaissance ────────────────────────────────────────────────
+
+recon:
+  - name: nmap
+    package_name: nmap
+    install_method: apt
+    mitre_techniques: ["T1046", "T1018"]
+    detection_risk: Medium
+    description: "Network scanner — port/service/OS discovery"
+    alternatives: ["masscan", "rustscan"]
+
+  - name: masscan
+    package_name: masscan
+    install_method: apt
+    mitre_techniques: ["T1046"]
+    detection_risk: High
+    description: "Fastest port scanner — very noisy"
+    alternatives: ["nmap", "rustscan"]
+
+  - name: rustscan
+    package_name: rustscan
+    install_method: cargo
+    mitre_techniques: ["T1046"]
+    detection_risk: Medium
+    description: "Fast Rust-based port scanner piped to nmap"
+    alternatives: ["nmap", "masscan"]
+
+  - name: enum4linux-ng
+    package_name: enum4linux-ng
+    install_method: apt
+    mitre_techniques: ["T1087", "T1069"]
+    detection_risk: Medium
+    description: "SMB/NetBIOS/LDAP enumeration"
+
+  - name: dnsrecon
+    package_name: dnsrecon
+    install_method: apt
+    mitre_techniques: ["T1018"]
+    detection_risk: Low
+    description: "DNS enumeration and zone transfer"
+
+# ─── Active Directory Enumeration ──────────────────────────────────
+
+ad_enum:
+  - name: bloodhound-python
+    package_name: bloodhound
+    install_method: pip
+    mitre_techniques: ["T1087.002", "T1069.002", "T1482"]
+    detection_risk: Medium
+    description: "BloodHound ingestor — maps AD attack paths"
+    alternatives: ["ldapdomaindump", "windapsearch"]
+
+  - name: ldapdomaindump
+    package_name: ldapdomaindump
+    install_method: pip
+    mitre_techniques: ["T1087.002"]
+    detection_risk: Low
+    description: "LDAP domain info dump"
+
+  - name: windapsearch
+    package_name: windapsearch
+    install_method: go
+    install_command: "go install github.com/ropnop/windapsearch@latest"
+    mitre_techniques: ["T1087.002", "T1069.002"]
+    detection_risk: Low
+    description: "LDAP enumeration via Go"
+
+  - name: adidnsdump
+    package_name: adidnsdump
+    install_method: pip
+    mitre_techniques: ["T1018"]
+    detection_risk: Low
+    description: "Enumerate AD-integrated DNS records"
+
+  - name: ldapsearch
+    package_name: ldap-utils
+    install_method: apt
+    mitre_techniques: ["T1087.002"]
+    detection_risk: Low
+    description: "LDAP query tool"
+
+# ─── Credential Access ─────────────────────────────────────────────
+
+credential_access:
+  - name: impacket-GetUserSPNs
+    package_name: impacket-scripts
+    install_method: apt
+    mitre_techniques: ["T1558.003"]
+    detection_risk: Medium
+    description: "Kerberoasting — request service tickets"
+    alternatives: ["Rubeus"]
+
+  - name: impacket-GetNPUsers
+    package_name: impacket-scripts
+    install_method: apt
+    mitre_techniques: ["T1558.004"]
+    detection_risk: Medium
+    description: "AS-REP Roasting — accounts without pre-auth"
+
+  - name: impacket-secretsdump
+    package_name: impacket-scripts
+    install_method: apt
+    mitre_techniques: ["T1003.001", "T1003.003", "T1003.006"]
+    detection_risk: Critical
+    description: "DCSync, SAM dump, cached credentials, LSA secrets"
+    alternatives: ["mimikatz"]
+
+  - name: responder
+    package_name: responder
+    install_method: apt
+    mitre_techniques: ["T1557.001"]
+    detection_risk: High
+    description: "LLMNR/NBNS/mDNS poisoner — captures NTLMv2 hashes"
+
+  - name: hashcat
+    package_name: hashcat
+    install_method: apt
+    mitre_techniques: ["T1110.002"]
+    detection_risk: Low
+    description: "GPU-accelerated password cracker"
+    alternatives: ["john"]
+
+  - name: john
+    package_name: john
+    install_method: apt
+    mitre_techniques: ["T1110.002"]
+    detection_risk: Low
+    description: "John the Ripper password cracker"
+    alternatives: ["hashcat"]
+
+  - name: kerbrute
+    package_name: kerbrute
+    install_method: go
+    install_command: "go install github.com/ropnop/kerbrute@latest"
+    mitre_techniques: ["T1110.003", "T1087.002"]
+    detection_risk: Medium
+    description: "Kerberos user enum and password spray"
+
+# ─── Exploitation ──────────────────────────────────────────────────
+
+exploitation:
+  - name: msfconsole
+    package_name: metasploit-framework
+    install_method: apt
+    mitre_techniques: ["T1203", "T1210"]
+    detection_risk: High
+    description: "Metasploit Framework — exploitation framework"
+
+  - name: nuclei
+    package_name: nuclei
+    install_method: go
+    install_command: "go install github.com/projectdiscovery/nuclei/v3/cmd/nuclei@latest"
+    mitre_techniques: ["T1190"]
+    detection_risk: Medium
+    description: "Template-based vulnerability scanner"
+
+  - name: sqlmap
+    package_name: sqlmap
+    install_method: apt
+    mitre_techniques: ["T1190"]
+    detection_risk: High
+    description: "SQL injection detection and exploitation"
+
+  - name: hydra
+    package_name: hydra
+    install_method: apt
+    mitre_techniques: ["T1110.001"]
+    detection_risk: High
+    description: "Network service brute forcer"
+
+  - name: gobuster
+    package_name: gobuster
+    install_method: apt
+    mitre_techniques: ["T1595.003"]
+    detection_risk: Medium
+    description: "Directory and DNS brute forcing"
+
+# ─── Privilege Escalation ──────────────────────────────────────────
+
+privilege_escalation:
+  - name: certipy-ad
+    package_name: certipy-ad
+    install_method: pip
+    mitre_techniques: ["T1649"]
+    detection_risk: Medium
+    description: "AD Certificate Services exploitation"
+    alternatives: ["Certify"]
+
+  - name: impacket-addcomputer
+    package_name: impacket-scripts
+    install_method: apt
+    mitre_techniques: ["T1136.002"]
+    detection_risk: High
+    description: "Add machine account to AD"
+
+# ─── Lateral Movement ─────────────────────────────────────────────
+
+lateral_movement:
+  - name: crackmapexec
+    package_name: crackmapexec
+    install_method: pipx
+    mitre_techniques: ["T1021.002", "T1021.006", "T1047"]
+    detection_risk: Medium
+    description: "Swiss army knife for pentesting networks"
+    alternatives: ["netexec"]
+
+  - name: netexec
+    package_name: netexec
+    install_method: pipx
+    mitre_techniques: ["T1021.002", "T1021.006", "T1047"]
+    detection_risk: Medium
+    description: "CrackMapExec successor"
+    alternatives: ["crackmapexec"]
+
+  - name: evil-winrm
+    package_name: evil-winrm
+    install_method: apt
+    mitre_techniques: ["T1021.006"]
+    detection_risk: Medium
+    description: "WinRM shell — PowerShell remoting"
+
+  - name: impacket-psexec
+    package_name: impacket-scripts
+    install_method: apt
+    mitre_techniques: ["T1021.002", "T1569.002"]
+    detection_risk: High
+    description: "PsExec via SMB — creates service on target"
+    alternatives: ["impacket-wmiexec", "impacket-smbexec"]
+
+  - name: impacket-wmiexec
+    package_name: impacket-scripts
+    install_method: apt
+    mitre_techniques: ["T1047"]
+    detection_risk: Medium
+    description: "Semi-interactive shell via WMI"
+    alternatives: ["impacket-psexec"]
+
+  - name: impacket-smbexec
+    package_name: impacket-scripts
+    install_method: apt
+    mitre_techniques: ["T1021.002"]
+    detection_risk: Medium
+    description: "Shell via SMB — no binary uploaded"
+
+  - name: smbclient
+    package_name: smbclient
+    install_method: apt
+    mitre_techniques: ["T1021.002"]
+    detection_risk: Low
+    description: "SMB file share access"
+
+  - name: rpcclient
+    package_name: samba-common-bin
+    install_method: apt
+    mitre_techniques: ["T1021.002", "T1087"]
+    detection_risk: Low
+    description: "RPC enumeration and interaction"
+
+# ─── Persistence & Evasion ─────────────────────────────────────────
+
+persistence:
+  - name: impacket-ticketer
+    package_name: impacket-scripts
+    install_method: apt
+    mitre_techniques: ["T1558.001"]
+    detection_risk: Critical
+    description: "Golden/Silver Ticket forging"
+
+  - name: chisel
+    package_name: chisel
+    install_method: go
+    install_command: "go install github.com/jpillora/chisel@latest"
+    mitre_techniques: ["T1572"]
+    detection_risk: Low
+    description: "TCP/UDP tunnel over HTTP — SOCKS proxy"
+
+  - name: ligolo-ng
+    package_name: ligolo-ng
+    install_method: go
+    install_command: "go install github.com/nicocha30/ligolo-ng@latest"
+    mitre_techniques: ["T1572"]
+    detection_risk: Low
+    description: "Lightweight pivot proxy"
+
+  - name: proxychains4
+    package_name: proxychains4
+    install_method: apt
+    mitre_techniques: ["T1090"]
+    detection_risk: Low
+    description: "TCP traffic through proxy chains"
+
+# ─── C2 Detection ─────────────────────────────────────────────────
+
+c2_detection:
+  - name: sliver-client
+    package_name: sliver
+    install_method: manual
+    install_command: "curl https://sliver.sh/install | sudo bash"
+    mitre_techniques: ["T1071.001", "T1573"]
+    detection_risk: Medium
+    description: "Sliver C2 framework (for detection testing)"

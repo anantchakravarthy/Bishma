@@ -1,0 +1,42 @@
+# Byte-compiled
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+
+# Testing
+.pytest_cache/
+htmlcov/
+.coverage
+
+# Linting
+.ruff_cache/
+.mypy_cache/
+
+# Secrets — NEVER commit
+.env
+.env.local
+*.env
+
+# OS files
+Thumbs.db
+.DS_Store
+
+# Output
+output/
+reports/
+logs/
+
+# Distribution
+dist/
+build/
+*.egg-info/

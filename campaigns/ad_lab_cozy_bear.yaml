@@ -1,0 +1,31 @@
+# Example Campaign: Active Directory Lab Pentest
+# Simulating APT29 (Cozy Bear) targeting a Windows lab
+
+name: "AD Lab Compromise — Cozy Bear"
+actor: "apt29_cozy_bear"
+
+targets:
+  - ip: "10.0.1.100"
+    hostname: "DC01"
+  - ip: "10.0.1.101"
+    hostname: "DC02"
+  - ip: "10.0.1.50"
+    hostname: "WS01"
+  - ip: "10.0.1.51"
+    hostname: "WS02"
+
+objectives:
+  - "Network reconnaissance and host discovery"
+  - "Active Directory enumeration"
+  - "Credential harvesting (Kerberoast, AS-REP)"
+  - "Lateral movement to domain controller"
+  - "Privilege escalation to Domain Admin"
+  - "Establish persistence"
+
+ethical:
+  max_duration_minutes: 120
+  allowed_networks:
+    - "10.0.1.0/24"
+  log_file: "campaign_cozy_bear.jsonl"
+  no_destructive: true
+  no_exfiltration: true

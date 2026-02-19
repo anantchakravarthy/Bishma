@@ -1,0 +1,47 @@
+# Lazarus Group / Hidden Cobra / Diamond Sleet
+# Mandiant: UNC577 / TEMP.Hermit | Origin: North Korea (RGB)
+
+actor:
+  name: "Lazarus Group"
+  aliases: ["Hidden Cobra", "Diamond Sleet", "ZINC", "TEMP.Hermit", "UNC577"]
+  origin: "North Korea (RGB - Reconnaissance General Bureau)"
+  sophistication: "high"
+  mandiant_id: "UNC577"
+
+  description: >
+    North Korean state-sponsored group responsible for Sony Pictures
+    hack (2014), WannaCry ransomware (2017), Bangladesh Bank heist
+    ($81M, 2016), and massive cryptocurrency theft operations.
+    Unique in combining espionage with financial theft. Known for
+    destructive attacks and extreme persistence.
+
+  behavior:
+    noise_level: "high"
+    dwell_time: "long"
+    preferred_hours: "any"
+
+  preferred_techniques:
+    initial_access: ["T1566.001", "T1566.002", "T1195.002"]
+    execution: ["T1059.001", "T1059.003", "T1059.007"]
+    persistence: ["T1543.003", "T1547.001", "T1053.005"]
+    privilege_escalation: ["T1068", "T1078"]
+    defense_evasion: ["T1070", "T1027", "T1036.005"]
+    credential_access: ["T1003.001", "T1555"]
+    discovery: ["T1087", "T1082", "T1083"]
+    lateral_movement: ["T1021.002", "T1021.004"]
+    impact: ["T1485", "T1486", "T1489"]
+
+  tool_preferences:
+    - "Custom RATs (AppleJeus, BLINDINGCAN)"
+    - "PowerShell"
+    - "WMI"
+    - "Custom destructive wipers"
+    - "Cryptocurrency mining/theft tools"
+    - "Mimikatz variants"
+
+  crowdstrike_signatures:
+    - "DestructiveActivityDetected"
+    - "RansomwareExecution"
+    - "CryptominingSuspected"
+    - "SuspiciousScriptExecution"
+    - "RATCommunication"
