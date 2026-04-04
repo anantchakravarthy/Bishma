@@ -28,7 +28,7 @@ Bishma is an **offensive security training tool**. It must only be used:
 If you discover a security vulnerability:
 
 1. **Do NOT** create a public GitHub issue
-2. Email: security@cyberinstructor.io
+2. Email: anantchakravarthy@gmail.com
 3. Include steps to reproduce
 4. Allow 90 days for remediation before disclosure
 
