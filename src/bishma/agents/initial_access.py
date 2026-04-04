@@ -45,7 +45,10 @@ def build_initial_access_prompt(state: BishmaState, available_tools: list[str]) 
     target_lines = []
     for t in state.targets:
         services = ", ".join(f"{s.port}/{s.service_name}" for s in t.services)
-        target_lines.append(f"  {t.ip} ({t.hostname or 'unknown'}): {services or 'no services'}")
+        target_lines.append(
+            f"  {t.ip} ({t.hostname or 'unknown'}) — role: {t.role or 'unknown'}, "
+            f"notes: {t.notes or 'none'}, services: {services or 'no services'}"
+        )
 
     creds_str = ", ".join(
         f"{c.domain}\\{c.username}" for c in state.credentials

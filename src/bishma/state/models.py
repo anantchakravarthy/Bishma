@@ -63,6 +63,14 @@ class InstallMethod(str, Enum):
     BUILTIN = "builtin"
 
 
+class ObjectiveStatus(str, Enum):
+    PENDING = "pending"
+    IN_PROGRESS = "in_progress"
+    COMPLETED = "completed"
+    FAILED = "failed"
+    SKIPPED = "skipped"
+
+
 # ─── Arsenal Models (Parashurama) ──────────────────────────────────
 
 
@@ -106,6 +114,64 @@ class Service(BaseModel):
     banner: str = Field(default="")
 
 
+class ChannelStatus(BaseModel):
+    """Reachability status of a specific execution channel for a target."""
+
+    channel: str = Field(description="winrm, smb, ldap, kerberos, rdp, local")
+    reachable: bool = Field(default=False)
+    last_tested: str = Field(default="")
+    working_credentials: list[str] = Field(
+        default_factory=list, description="usernames that authenticated successfully"
+    )
+    error_message: str = Field(default="")
+    port: int = Field(default=0)
+
+
+class TargetAccess(BaseModel):
+    """Per-target tracking of which execution channels work."""
+
+    channels: list[ChannelStatus] = Field(default_factory=list)
+    preferred_channel: str = Field(default="", description="Best working channel")
+    channel_preference_order: list[str] = Field(
+        default_factory=lambda: ["winrm", "smb", "local"]
+    )
+
+    def update_channel(self, channel: str, reachable: bool, credential: str = "", error: str = "") -> None:
+        """Update or add a channel status entry."""
+        for cs in self.channels:
+            if cs.channel == channel:
+                cs.reachable = reachable
+                cs.last_tested = datetime.utcnow().isoformat()
+                cs.error_message = error
+                if credential and credential not in cs.working_credentials:
+                    cs.working_credentials.append(credential)
+                return
+        self.channels.append(
+            ChannelStatus(
+                channel=channel,
+                reachable=reachable,
+                last_tested=datetime.utcnow().isoformat(),
+                working_credentials=[credential] if credential else [],
+                error_message=error,
+            )
+        )
+        # Update preferred channel
+        if reachable:
+            for pref in self.channel_preference_order:
+                for cs in self.channels:
+                    if cs.channel == pref and cs.reachable:
+                        self.preferred_channel = pref
+                        return
+
+    def get_best_channel(self) -> str | None:
+        """Return the best reachable channel based on preference order."""
+        reachable = {cs.channel for cs in self.channels if cs.reachable}
+        for pref in self.channel_preference_order:
+            if pref in reachable:
+                return pref
+        return None
+
+
 class Target(BaseModel):
     """A target host in the environment."""
 
@@ -116,6 +182,7 @@ class Target(BaseModel):
     domain_joined: bool = Field(default=False)
     role: str = Field(default="", description="e.g., 'domain_controller', 'workstation'")
     notes: str = Field(default="")
+    access: TargetAccess = Field(default_factory=TargetAccess)
 
 
 class DomainInfo(BaseModel):
@@ -127,6 +194,7 @@ class DomainInfo(BaseModel):
     domain_controllers: list[str] = Field(default_factory=list)
     functional_level: str = Field(default="")
     trusts: list[str] = Field(default_factory=list)
+    domain_sid: str = Field(default="")
 
 
 class ADUser(BaseModel):
@@ -192,6 +260,7 @@ class CommandEntry(BaseModel):
     command: str = Field(default="")
     tool_used: str = Field(default="")
     target_host: str = Field(default="")
+    channel: str = Field(default="local", description="Execution channel: local, winrm, ldap, smb")
     result: str = Field(default="")
     success: bool = Field(default=False)
     approved: bool = Field(default=False, description="User approved execution")
@@ -311,6 +380,54 @@ class IRTrainingScore(BaseModel):
     priority_fixes: list[str] = Field(default_factory=list)
 
 
+# ─── Objective Tracking ────────────────────────────────────────────
+
+
+class Objective(BaseModel):
+    """A campaign objective with tracking."""
+
+    id: str = Field(default="")
+    description: str = Field(default="")
+    status: ObjectiveStatus = Field(default=ObjectiveStatus.PENDING)
+    assigned_agent: str = Field(default="")
+    completion_evidence: str = Field(default="")
+    completed_at: str = Field(default="")
+    phase: str = Field(default="")
+
+
+# ─── ReAct Turn History ────────────────────────────────────────────
+
+
+class TurnEntry(BaseModel):
+    """A single turn in an agent's ReAct loop."""
+
+    iteration: int = Field(default=0)
+    reasoning: str = Field(default="")
+    command: str = Field(default="")
+    channel: str = Field(default="local")
+    target_host: str = Field(default="")
+    output: str = Field(default="")
+    success: bool = Field(default=False)
+    error: str = Field(default="")
+    mitre_technique: str = Field(default="")
+
+
+# ─── Conductor Orders ──────────────────────────────────────────────
+
+
+class ConductorOrder(BaseModel):
+    """An order from Bhishma (conductor) to a specific agent."""
+
+    agent: str = Field(description="Agent to deploy: sahadeva, yudhishthira, arjuna, etc.")
+    mission: str = Field(description="Specific instructions for this agent")
+    targets: list[str] = Field(default_factory=list, description="Target IPs for this mission")
+    credentials_to_use: list[str] = Field(default_factory=list, description="Suggested credentials")
+    preferred_channel: str = Field(default="auto", description="Execution channel preference")
+    max_iterations: int = Field(default=8, description="Max ReAct loop iterations")
+    priority: str = Field(default="normal", description="critical, high, normal, low")
+    context: str = Field(default="", description="Why this order matters right now")
+
+
 # ─── APT Actor Model ───────────────────────────────────────────────
 
 
@@ -377,9 +494,15 @@ class BishmaState(BaseModel):
 
     # Attack progress
     current_phase: str = Field(default="init")
+    objectives: list[Objective] = Field(default_factory=list)
     completed_phases: list[str] = Field(default_factory=list)
     completed_objectives: list[str] = Field(default_factory=list)
     failed_objectives: list[str] = Field(default_factory=list)
+
+    # Conductor state
+    conductor_reasoning: str = Field(default="", description="Bhishma's current strategic thinking")
+    conductor_orders: list[ConductorOrder] = Field(default_factory=list)
+    completed_orders: list[ConductorOrder] = Field(default_factory=list)
 
     # Command history
     command_log: list[CommandEntry] = Field(default_factory=list)
@@ -397,6 +520,9 @@ class BishmaState(BaseModel):
     # Agent coordination
     errors: list[str] = Field(default_factory=list)
     agent_notes: dict[str, str] = Field(default_factory=dict)
+    turn_histories: dict[str, list[TurnEntry]] = Field(
+        default_factory=dict, description="Per-agent turn histories: agent_name -> turns"
+    )
 
     # Reports
     report_html: str = Field(default="")

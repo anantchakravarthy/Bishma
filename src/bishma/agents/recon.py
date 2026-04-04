@@ -17,7 +17,17 @@ Your role is to discover the target environment through network scanning and enu
 You are simulating the APT actor: {actor_name} ({actor_aliases})
 Noise level: {noise_level} | Dwell time: {dwell_time}
 
-Available targets: {targets}
+Available targets:
+{targets}
+
+Known domain context:
+  Domain: {domain_name}
+  Domain Controllers: {domain_controllers}
+  Known trusts: {trusts}
+
+Campaign objectives:
+{objectives}
+
 Available recon tools: {available_tools}
 
 Your objectives:
@@ -40,7 +50,17 @@ Focus on one command at a time. Return the exact command string.
 def build_recon_prompt(state: BishmaState, available_tools: list[str]) -> str:
     """Build the LLM prompt for reconnaissance."""
     actor = state.actor_profile
-    targets_str = ", ".join(t.ip for t in state.targets) if state.targets else "No targets defined"
+
+    target_lines = []
+    for t in state.targets:
+        services = ", ".join(f"{s.port}/{s.service_name}" for s in t.services)
+        target_lines.append(
+            f"  {t.ip} ({t.hostname or 'unknown'}) — role: {t.role or 'unknown'}, "
+            f"notes: {t.notes or 'none'}, services: {services or 'not scanned yet'}"
+        )
+    targets_str = "\n".join(target_lines) if target_lines else "No targets defined"
+
+    objectives_str = "\n".join(f"  - {o}" for o in state.objectives) if state.objectives else "  General reconnaissance"
 
     return SYSTEM_PROMPT.format(
         actor_name=actor.name or state.apt_actor,
@@ -48,6 +68,10 @@ def build_recon_prompt(state: BishmaState, available_tools: list[str]) -> str:
         noise_level=actor.behavior.noise_level if actor.behavior else "medium",
         dwell_time=actor.behavior.dwell_time if actor.behavior else "medium",
         targets=targets_str,
+        domain_name=state.domain_info.domain_name or "Unknown",
+        domain_controllers=", ".join(state.domain_info.domain_controllers) or "Unknown",
+        trusts=", ".join(state.domain_info.trusts) or "None known",
+        objectives=objectives_str,
         available_tools=", ".join(available_tools),
     )
 

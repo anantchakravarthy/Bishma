@@ -18,7 +18,10 @@ Your role is to map the entire AD environment and find misconfigurations.
 APT Actor: {actor_name} | Noise: {noise_level}
 
 Known domain: {domain_name}
-Known targets: {targets}
+Domain Controllers: {domain_controllers}
+Known trusts: {trusts}
+Known targets:
+{targets}
 Known credentials: {creds}
 Available AD tools: {available_tools}
 
@@ -46,11 +49,21 @@ def build_ad_enum_prompt(state: BishmaState, available_tools: list[str]) -> str:
         f"{c.domain}\\{c.username}" for c in state.credentials
     ) if state.credentials else "No credentials yet"
 
+    target_lines = []
+    for t in state.targets:
+        services = ", ".join(f"{s.port}/{s.service_name}" for s in t.services)
+        target_lines.append(
+            f"  {t.ip} ({t.hostname or 'unknown'}) — role: {t.role or 'unknown'}, "
+            f"services: {services or 'not scanned'}"
+        )
+
     return SYSTEM_PROMPT.format(
         actor_name=actor.name or state.apt_actor,
         noise_level=actor.behavior.noise_level if actor.behavior else "medium",
         domain_name=state.domain_info.domain_name or "Unknown",
-        targets=targets_str,
+        domain_controllers=", ".join(state.domain_info.domain_controllers) or "Unknown",
+        trusts=", ".join(state.domain_info.trusts) or "None known",
+        targets="\n".join(target_lines) if target_lines else "No targets",
         creds=creds_str,
         available_tools=", ".join(available_tools),
     )

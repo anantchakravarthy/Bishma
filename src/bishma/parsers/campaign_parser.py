@@ -31,7 +31,7 @@ def load_campaign(path: str | Path) -> dict:
     if not path.exists():
         raise FileNotFoundError(f"Campaign file not found: {path}")
 
-    with path.open() as f:
+    with path.open(encoding="utf-8") as f:
         data = yaml.safe_load(f) or {}
 
     # Validate required fields

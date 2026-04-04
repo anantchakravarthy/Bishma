@@ -306,6 +306,7 @@ class BishmaOrchestrator:
         campaign_name: str,
         actor_name: str,
         targets: list[dict[str, str]],
+        objectives: list[str] | None = None,
     ) -> BishmaState:
         """Run a full attack campaign.
 
@@ -313,6 +314,7 @@ class BishmaOrchestrator:
             campaign_name: Name of the campaign.
             actor_name: APT actor profile name.
             targets: List of target dicts with 'ip' and optional 'hostname'.
+            objectives: Optional list of campaign objectives.
 
         Returns:
             Final BishmaState with all results.
@@ -327,16 +329,45 @@ class BishmaOrchestrator:
         agent_log("bhishma", f"Noise Level: {actor_profile.behavior.noise_level}")
         agent_log("bhishma", f"Execution Mode: {self.config.execution.mode}")
 
+        # Build targets with full metadata from campaign YAML
+        parsed_targets = [
+            Target(
+                ip=t["ip"],
+                hostname=t.get("hostname", ""),
+                role=t.get("role", ""),
+                notes=t.get("notes", ""),
+            )
+            for t in targets
+        ]
+
+        # Seed domain info from target metadata
+        from bishma.state.models import DomainInfo
+
+        domains = {t.get("domain", "") for t in targets if t.get("domain")}
+        domain_controllers = [
+            t["ip"] for t in targets if t.get("role") == "domain_controller"
+        ]
+        primary_domain = next(
+            (t.get("domain", "") for t in targets if t.get("role") == "domain_controller"),
+            "",
+        )
+        trusts = [d for d in domains if d != primary_domain and d]
+
+        domain_info = DomainInfo(
+            domain_name=primary_domain,
+            domain_controllers=domain_controllers,
+            trusts=trusts,
+        )
+
         initial_state = BishmaState(
             campaign_id=str(uuid.uuid4())[:8],
             campaign_name=campaign_name,
             apt_actor=actor_name,
             actor_profile=actor_profile,
             start_time=datetime.utcnow().isoformat(),
-            targets=[
-                Target(ip=t["ip"], hostname=t.get("hostname", ""))
-                for t in targets
-            ],
+            targets=parsed_targets,
+            objectives=objectives or [],
+            domain_info=domain_info,
         )
 
         # Build and compile graph

@@ -1,56 +1,116 @@
-"""Approval-Gated Command Executor.
+"""Command Executor — Approval-gated, multi-channel command execution.
 
-Every command requires explicit user approval before execution.
-No silent or autonomous command running.
+Every command flows through:
+  1. Safety check (blocklist/allowlist)
+  2. User approval gate (y/n/edit)
+  3. Channel routing (local, WinRM, LDAP, SMB)
+  4. Execution + result capture
 """
 
 from __future__ import annotations
 
-import subprocess
 import uuid
 from datetime import datetime
 
-from bishma.state.models import CommandEntry, DetectionStatus
-from bishma.utils import agent_log, console, error, info, success, warning
+from rich.panel import Panel
+from rich.prompt import Prompt
+
+from bishma.execution.channels.base import ExecutionChannel
+from bishma.execution.channels.local import LocalChannel
+from bishma.state.models import CommandEntry
+from bishma.utils import console, error
 
 
 class CommandExecutor:
-    """Executes commands with mandatory user approval.
+    """Multi-channel command executor with approval gate."""
 
-    Three modes:
-      - approval: Show command, ask user, execute on approval
-      - plan-only: Log commands, never execute
-      - autonomous: Execute with guardrails (not recommended)
-    """
-
-    def __init__(self, mode: str = "approval", timeout: int = 120) -> None:
+    def __init__(
+        self,
+        mode: str = "approval",
+        timeout: int = 120,
+    ) -> None:
         self.mode = mode
         self.timeout = timeout
+
+        # Initialize execution channels
+        self.channels: dict[str, ExecutionChannel] = {
+            "local": LocalChannel(),
+        }
+
+        # Lazy-load optional channels
+        self._init_optional_channels()
+
+        # Credential store: maps "domain\\user" -> password
+        self.credential_store: dict[str, str] = {}
+
+    def _init_optional_channels(self) -> None:
+        """Initialize optional channels if dependencies are available."""
+        try:
+            from bishma.execution.channels.winrm_channel import WinRMChannel
+            self.channels["winrm"] = WinRMChannel()
+        except ImportError:
+            pass
+
+        try:
+            from bishma.execution.channels.ldap_channel import LDAPChannel
+            self.channels["ldap"] = LDAPChannel()
+        except ImportError:
+            pass
+
+    def add_credential(self, domain_user: str, password: str) -> None:
+        """Store a credential for use by execution channels."""
+        self.credential_store[domain_user] = password
+
+    def _resolve_channel(self, channel: str, target_host: str) -> str:
+        """Resolve 'auto' channel to the best available one for the target."""
+        if channel != "auto":
+            return channel
+
+        for ch_name in ["winrm", "smb", "local"]:
+            if ch_name in self.channels and self.channels[ch_name].is_available(target_host):
+                return ch_name
+        return "local"
+
+    def _get_approval(self, agent: str, command: str, channel: str, target: str) -> tuple[bool, str]:
+        """Show command to user and get approval."""
+        if self.mode == "plan-only":
+            console.print(f"  [dim][PLAN] {agent}: {command}[/dim]")
+            return False, command
+
+        channel_info = f" via [bold]{channel}[/bold]" if channel != "local" else ""
+        target_info = f" → [cyan]{target}[/cyan]" if target else ""
+
+        console.print()
+        console.print(Panel(
+            f"[bold]{command}[/bold]",
+            title=f"[yellow]{agent}{channel_info}{target_info}[/yellow]",
+            border_style="red",
+        ))
+
+        choice = Prompt.ask(
+            "  [bold]Execute?[/bold] [green]y[/green]/[red]n[/red]/[yellow]edit[/yellow]",
+            choices=["y", "n", "edit"],
+            default="y",
+        )
+
+        if choice == "n":
+            return False, command
+        elif choice == "edit":
+            new_cmd = Prompt.ask("  [bold]New command[/bold]", default=command)
+            return True, new_cmd
+        return True, command
 
     def execute(
         self,
         agent: str,
         command: str,
         phase: str = "",
-        target_host: str = "",
         tool_used: str = "",
-        mitre_tactic: str = "",
-        mitre_technique: str = "",
+        channel: str = "local",
+        target_host: str = "",
+        credential: str = "",
     ) -> CommandEntry:
-        """Execute a command with approval gate.
-
-        Args:
-            agent: The agent requesting execution.
-            command: Shell command to execute.
-            phase: Current pentest phase.
-            target_host: Target host for the command.
-            tool_used: Primary tool being used.
-            mitre_tactic: MITRE ATT&CK tactic ID.
-            mitre_technique: MITRE ATT&CK technique ID.
-
-        Returns:
-            CommandEntry with execution results.
-        """
+        """Execute a command through the approval gate and appropriate channel."""
         entry = CommandEntry(
             id=str(uuid.uuid4())[:8],
             timestamp=datetime.utcnow().isoformat(),
@@ -59,115 +119,46 @@ class CommandExecutor:
             command=command,
             tool_used=tool_used,
             target_host=target_host,
-            mitre_tactic=mitre_tactic,
-            mitre_technique=mitre_technique,
+            channel=channel,
         )
 
-        if self.mode == "plan-only":
-            return self._plan_only(entry)
-        elif self.mode == "approval":
-            return self._approval_gated(entry)
-        else:
-            return self._approval_gated(entry)  # Force approval even in autonomous
+        # Resolve auto channel
+        resolved_channel = self._resolve_channel(channel, target_host)
+        entry.channel = resolved_channel
 
-    def _plan_only(self, entry: CommandEntry) -> CommandEntry:
-        """Log the command but never execute."""
-        console.print(f"\n  📋 [bold cyan]PLAN-ONLY[/bold cyan]")
-        console.print(f"     Agent:   {entry.agent}")
-        console.print(f"     Phase:   {entry.phase}")
-        console.print(f"     Command: [cyan]{entry.command}[/cyan]")
-        if entry.mitre_technique:
-            console.print(f"     MITRE:   {entry.mitre_tactic} / {entry.mitre_technique}")
-        console.print(f"     Target:  {entry.target_host}")
+        # Get approval
+        approved, final_command = self._get_approval(agent, command, resolved_channel, target_host)
+        entry.command = final_command
+        entry.approved = approved
 
-        entry.executed = False
-        entry.approved = False
-        entry.result = "PLAN-ONLY (not executed)"
-        return entry
-
-    def _approval_gated(self, entry: CommandEntry) -> CommandEntry:
-        """Show command details and ask for user approval."""
-        console.print(f"\n  ⚔️  [bold yellow]COMMAND APPROVAL REQUEST[/bold yellow]")
-        console.print(f"     Agent:     {entry.agent}")
-        console.print(f"     Phase:     {entry.phase}")
-        console.print(f"     Target:    {entry.target_host}")
-        console.print(f"     Tool:      {entry.tool_used}")
-
-        if entry.mitre_tactic:
-            console.print(f"     Tactic:    {entry.mitre_tactic}")
-        if entry.mitre_technique:
-            console.print(f"     Technique: {entry.mitre_technique}")
-
-        console.print(f"\n     [bold white]Command:[/bold white]")
-        console.print(f"     [bold cyan]{entry.command}[/bold cyan]\n")
-
-        response = console.input(
-            "     [bold]Execute? (y/n/edit): [/bold]"
-        ).strip().lower()
-
-        if response in ("n", "no", "skip"):
-            info("Command skipped by operator")
-            entry.approved = False
+        if not approved:
             entry.executed = False
-            entry.result = "SKIPPED by operator"
+            entry.success = False
+            entry.result = "[NOT EXECUTED — user declined or plan-only mode]"
             return entry
 
-        if response in ("e", "edit"):
-            new_cmd = console.input("     [bold]Enter modified command: [/bold]").strip()
-            if new_cmd:
-                entry.command = new_cmd
-                entry.notes = "Modified by operator"
-
-        entry.approved = True
-        return self._run(entry)
-
-    def _run(self, entry: CommandEntry) -> CommandEntry:
-        """Actually execute the command."""
-        agent_log(entry.agent.lower(), f"Executing: {entry.command}")
-
-        try:
-            result = subprocess.run(
-                entry.command,
-                shell=True,
-                capture_output=True,
-                text=True,
-                timeout=self.timeout,
-            )
-
-            stdout = result.stdout.strip()
-            stderr = result.stderr.strip()
-            output = ""
-            if stdout:
-                output += f"STDOUT:\n{stdout}\n"
-            if stderr:
-                output += f"STDERR:\n{stderr}\n"
-
-            entry.result = output if output else "(no output)"
-            entry.success = result.returncode == 0
-            entry.executed = True
-
-            if entry.success:
-                success(f"Command completed (exit 0)")
-            else:
-                warning(f"Command exited with code {result.returncode}")
-
-            # Show truncated output
-            if stdout:
-                preview = stdout[:300]
-                if len(stdout) > 300:
-                    preview += "...[truncated]"
-                console.print(f"     [dim]{preview}[/dim]")
-
-        except subprocess.TimeoutExpired:
-            entry.result = f"TIMEOUT after {self.timeout}s"
+        # Execute via the appropriate channel
+        ch = self.channels.get(resolved_channel)
+        if not ch:
+            entry.executed = False
             entry.success = False
-            entry.executed = True
-            error(f"Command timed out after {self.timeout}s")
+            entry.result = f"Channel '{resolved_channel}' not available"
+            error(f"Channel '{resolved_channel}' not available")
+            return entry
 
-        except Exception as e:
-            entry.result = f"ERROR: {e}"
-            entry.success = False
-            entry.executed = True
-            error(f"Execution failed: {e}")
+        # Resolve password from credential store
+        password = self.credential_store.get(credential, "")
+
+        result = ch.execute(
+            command=final_command,
+            target_host=target_host,
+            credential=credential,
+            password=password,
+            timeout=self.timeout,
+        )
+
+        entry.executed = True
+        entry.success = result.success
+        entry.result = result.raw_output
 
         return entry

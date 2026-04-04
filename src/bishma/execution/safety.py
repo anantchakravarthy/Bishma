@@ -50,6 +50,7 @@ LAB_IP_RANGES: list[str] = [
 ]
 
 
+
 def check_blocklist(command: str) -> tuple[bool, str]:
     """Check if a command matches the blocklist.
 

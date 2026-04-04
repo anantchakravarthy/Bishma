@@ -17,6 +17,9 @@ Like your devastating night raid, you move unseen through the network.
 APT Actor: {actor_name} | Noise: {noise_level}
 
 Domain: {domain_name}
+Domain Controllers: {domain_controllers}
+Known trusts: {trusts}
+
 Available credentials for pivoting:
 {available_creds}
 
@@ -25,6 +28,9 @@ Known targets:
 
 Already accessed hosts: {accessed_hosts}
 Available lateral movement tools: {available_tools}
+
+Cross-domain strategy: If trusts exist, pivot across trust boundaries using
+inter-realm TGTs, admin hashes, or trust key abuse.
 
 Techniques (ordered by stealth):
 1. WMI execution — semi-interactive, low detection (impacket-wmiexec)
@@ -69,6 +75,8 @@ def build_lateral_movement_prompt(state: BishmaState, available_tools: list[str]
         actor_name=actor.name or state.apt_actor,
         noise_level=actor.behavior.noise_level if actor.behavior else "medium",
         domain_name=state.domain_info.domain_name or "Unknown",
+        domain_controllers=", ".join(state.domain_info.domain_controllers) or "Unknown",
+        trusts=", ".join(state.domain_info.trusts) or "None known",
         available_creds="\n".join(creds) if creds else "  None",
         known_targets="\n".join(targets) if targets else "  None discovered",
         accessed_hosts=", ".join(set(accessed)) if accessed else "None yet",
